@@ -1,0 +1,18 @@
+@FiscalGuard.Api_HostAddress = http://localhost:5245
+
+GET {{FiscalGuard.Api_HostAddress}}/health
+
+###
+
+POST {{FiscalGuard.Api_HostAddress}}/api/v1/analyses
+Content-Type: application/xml
+
+< ../../tests/FiscalGuard.IntegrationTests/fixtures/nfe-minimal.xml
+
+###
+
+GET {{FiscalGuard.Api_HostAddress}}/api/v1/analyses?page=1&pageSize=10
+
+###
+
+GET {{FiscalGuard.Api_HostAddress}}/api/v1/dashboard/summary

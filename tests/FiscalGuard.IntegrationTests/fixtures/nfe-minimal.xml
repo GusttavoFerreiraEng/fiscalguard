@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<NFe xmlns="http://www.portalfiscal.inf.br/nfe">
+  <infNFe versao="4.00">
+    <ide><mod>55</mod></ide>
+    <det nItem="1"><prod><vProd>10.00</vProd><indTot>1</indTot></prod></det>
+    <det nItem="2"><prod><vProd>50.00</vProd><indTot>0</indTot></prod></det>
+    <total><ICMSTot><vProd>10.00</vProd></ICMSTot></total>
+  </infNFe>
+</NFe>

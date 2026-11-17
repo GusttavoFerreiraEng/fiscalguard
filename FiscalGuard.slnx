@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FiscalGuard.Api/FiscalGuard.Api.csproj" />
+    <Project Path="src/FiscalGuard.Domain/FiscalGuard.Domain.csproj" />
+    <Project Path="src/FiscalGuard.Application/FiscalGuard.Application.csproj" />
+    <Project Path="src/FiscalGuard.Infrastructure/FiscalGuard.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FiscalGuard.IntegrationTests/FiscalGuard.IntegrationTests.csproj" />
+  </Folder>
+</Solution>
