@@ -11,6 +11,7 @@ await using var app = FiscalGuardHost.Build(["--Analysis:MaxXmlBytes=4096", "--e
 await app.StartAsync();
 
 var xml = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "fixtures/nfe-minimal.xml"));
+var synthetic = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "fixtures/nfe-rtc-synthetic.xml"));
 var total = "<ICMSTot><vProd>10.00";
 var mismatch = xml.Replace(total, "<ICMSTot><vProd>11.00");
 const string route = "/api/v1/analyses";
@@ -83,10 +84,13 @@ await using var rtcApp = FiscalGuardHost.Build(["--Rtc:BaseUrl=http://127.0.0.1:
     builder.Services.AddSingleton<IServer>(rtcServer);
     builder.Logging.ClearProviders();
     builder.Services.AddHttpClient("rtc").ConfigurePrimaryHttpMessageHandler(() =>
-        new RtcTestHandler((_, _) =>
+        new RtcTestHandler(async (request, token) =>
         {
             rtcCalls++;
-            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.UnprocessableEntity));
+            var sentXml = await request.Content!.ReadAsStringAsync(token);
+            return sentXml == synthetic
+                ? new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("true") }
+                : new HttpResponseMessage(System.Net.HttpStatusCode.UnprocessableEntity);
         }));
 });
 await rtcApp.StartAsync();
@@ -162,6 +166,14 @@ var allTests = tests.Concat(historyChecks).Concat(RtcContractChecks.Cases(xml)).
         var unsafeXml = await rtcServer.SendAsync("POST", route, "<!DOCTYPE NFe><NFe/>");
         Equal(400, unsafeXml.Status);
         Equal(1, rtcCalls);
+    }))).Append((
+    Name: "NF-e sintética completa aceita pelo FiscalGuard com RTC simulada",
+    Run: (Func<Task>)(async () =>
+    {
+        var result = await rtcServer.SendAsync("POST", route, synthetic);
+        Equal(201, result.Status);
+        Equal("clear", result.Body["status"]!.GetValue<string>());
+        Equal("Valid", result.Body["rtcValidation"]!.GetValue<string>());
     }))).ToArray();
 
 foreach (var test in allTests)

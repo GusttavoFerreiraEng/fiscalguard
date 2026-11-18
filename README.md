@@ -51,9 +51,33 @@ A API guarda em memória até 500 resultados concluídos por processo. Ela mant�
 
 ## Validação XSD opcional pela Calculadora RTC
 
-A integração começa desativada. Com a Calculadora RTC de regime regular disponível localmente, defina `Rtc__BaseUrl=http://127.0.0.1:8080` antes de iniciar a API. Essa opção envia o XML original de documentos com raiz `NFe` ao processo local da Receita para validação XSD. A configuração aceita apenas uma origem loopback e o cliente tem timeout configurável por `Rtc__TimeoutSeconds` (padrão de 5 segundos).
+A integração começa desativada. Use Java 21+, Git e Python 3 no WSL. Na raiz do FiscalGuard, inicie a Calculadora RTC em um terminal próprio.
 
-O cliente usa `POST /api/calculadora/xml/validate?tipo=nfe&subtipo=nota`. A API registra o resultado desse serviço em `rtcValidation`, separado do status da análise local. O envelope `nfeProc` é avaliado apenas pela regra local. Os testes simulam o contrato HTTP documentado. A execução com o serviço oficial fica pendente. [README da Receita Federal](https://github.com/ReceitaFederal/calculadora-rtc-regime-regular), [exemplos e contrato de validação](https://github.com/ReceitaFederal/calculadora-rtc-regime-regular/blob/main/docs/exemplos.md)
+```bash
+bash iniciar-rtc-fiscalguard.sh
+```
+
+O script usa o checkout oficial em `~/projetos/calculadora-rtc-regime-regular`. Se ainda não houver banco, ele cria `calculadora/db` nesse checkout e executa `./mvnw flyway:migrate -Dflyway.configFiles=./flyway/flyway-pro.conf --batch-mode --errors` para gerar `calculadora-pro.db`. Depois, inicia o Maven Wrapper com o perfil `offline` na porta 8080 e bind em loopback. O primeiro uso do Maven pode exigir internet. O script desativa o logger do serviço de validação XML da RTC, pois mensagens de erro do XSD podem incluir valores de elementos. [Execução oficial da Calculadora RTC](https://github.com/ReceitaFederal/calculadora-rtc-regime-regular)
+
+Em outro terminal, inicie a API C# a partir da raiz do FiscalGuard. Passe as duas variáveis ao processo que inicia a API.
+
+```bash
+Rtc__BaseUrl=http://127.0.0.1:8080 Rtc__TimeoutSeconds=10 \
+  dotnet run --project src/FiscalGuard.Api --launch-profile http
+```
+
+A origem da RTC deve ser loopback. O timeout aceita de 1 a 30 segundos e usa 5 por padrão. O frontend continua acessando a API C# na porta 5245.
+
+Com os dois serviços em execução, rode a verificação HTTP e abra o Swagger em `http://127.0.0.1:8080/api/swagger-ui.html`.
+
+```bash
+curl -i http://localhost:5245/health
+python3 tests/FiscalGuard.IntegrationTests/verify-rtc-live.py
+```
+
+O verificador usa apenas o [XML sintético completo](tests/FiscalGuard.IntegrationTests/fixtures/nfe-rtc-synthetic.xml) e o [XML mínimo sintético](tests/FiscalGuard.IntegrationTests/fixtures/nfe-minimal.xml). Ele exige `200 true` da RTC para o primeiro, `422` com linha e coluna para o segundo e `201` do FiscalGuard com os resultados correspondentes. O XML completo usa uma assinatura fictícia que serve à validação estrutural. Para verificar indisponibilidade, encerre a RTC no terminal que a iniciou e rode `python3 tests/FiscalGuard.IntegrationTests/verify-rtc-live.py --rtc-desligada` com a API C# ainda ativa. A suíte em processo cobre o timeout com transporte simulado.
+
+O FiscalGuard chama `POST /api/calculadora/xml/validate?tipo=nfe&subtipo=nota` somente para NF-e 4.00, modelo 55, com raiz `NFe`. A rejeição XSD resulta em `rtcValidation=Invalid` dentro da análise criada. Falhas de conexão ou timeout resultam em `Unavailable`. A regra `FG-NFE-001` continua independente e o envelope `nfeProc` recebe `NotApplicable` quando a RTC está configurada. A validação confere a estrutura XML. O cálculo de CBS, IBS e IS exige o contrato de `POST /api/calculadora/observabilidade/regime-geral` e dados específicos. [Contrato e exemplos oficiais](https://github.com/ReceitaFederal/calculadora-rtc-regime-regular/blob/main/docs/exemplos.md)
 
 ## Verificação
 
@@ -67,7 +91,7 @@ npm test
 npm run build
 ```
 
-A suíte de integração executa o pipeline ASP.NET Core em processo, cobre o parser, os endpoints e o histórico e simula o transporte RTC. A sessão tinha os pacotes originais da API em cache. O restore offline usou `--source ~/.nuget/packages -p:NuGetAudit=false`.
+A suíte de integração executa o pipeline ASP.NET Core em processo, cobre o parser, os endpoints e o histórico e simula o transporte RTC. A verificação HTTP com os dois serviços requer um ambiente que permita conexões loopback.
 
-PostgreSQL com migrações EF Core, suíte xUnit, teste com a RTC oficial, validação com o pacote XSD local, análise tributária e estimativa de risco estão pendentes. O cálculo de tributos depende dos campos exigidos no contrato da Receita. Simples Nacional e geração de DANFSe ficam para etapas posteriores. [Esquemas publicados no Portal NF-e](https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx?tipoConteudo=BMPFMBoln3w%3D), [Calculadora RTC Simples Nacional](https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional), [Gerador DANFSe](https://github.com/ReceitaFederal/calculadora-rtc-gerador-danfse)
+PostgreSQL com migrações EF Core, suíte xUnit, teste HTTP ponta a ponta com a RTC oficial, validação com o pacote XSD local, análise tributária e estimativa de risco estão pendentes. O cálculo de tributos depende dos campos exigidos no contrato da Receita. Simples Nacional e geração de DANFSe ficam para etapas posteriores. [Esquemas publicados no Portal NF-e](https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx?tipoConteudo=BMPFMBoln3w%3D), [Calculadora RTC Simples Nacional](https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional), [Gerador DANFSe](https://github.com/ReceitaFederal/calculadora-rtc-gerador-danfse)
 # fiscalguard
